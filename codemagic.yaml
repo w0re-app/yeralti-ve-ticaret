@@ -4,36 +4,78 @@ workflows:
     max_build_duration: 45
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: codemagic # Codemagic'teki App Store Connect API anahtarının adı (TravelMatch'teki ile aynı)
+      # TravelMatch'teki App Store Connect API anahtarı (Team Settings > Integrations)
+      app_store_connect: travelmatch_api_key
     environment:
       groups:
-        - app_store_signing # CERTIFICATE_PRIVATE_KEY (TravelMatch'te kullandığın grup)
+        - certificate_credentials # CERTIFICATE_PRIVATE_KEY (TravelMatch'teki ile aynı)
       vars:
         BUNDLE_ID: com.wore.yeraltiveticaret
+        XCODE_SCHEME: YeraltiVeTicaret
+        XCODE_PROJECT: YeraltiVeTicaret.xcodeproj
+        APP_VERSION: "1.0"
+        # App Store Connect'teki sayısal Apple ID; uygulama kaydı açılınca yazılacak
+        APP_ID: ""
       xcode: latest
     triggering:
       events:
         - push
       branch_patterns:
         - pattern: main
+          include: true
     scripts:
-      - name: Xcode projesini üret
+      - name: XcodeGen'i kur
+        script: brew install xcodegen
+      - name: .xcodeproj'u project.yml'den üret
         script: |
-          brew install xcodegen
+          cd $CM_BUILD_DIR
           xcodegen generate
-      - name: İmza dosyaları
+      - name: Keychain'i imzalama için hazırla
+        script: keychain initialize
+      - name: İmzalama dosyalarını çek (yoksa oluştur)
         script: |
-          keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
-          keychain add-certificates
-          xcode-project use-profiles
-      - name: Derleme numarası
-        script: agvtool new-version -all "$BUILD_NUMBER"
-      - name: IPA
-        script: xcode-project build-ipa --project YeraltiVeTicaret.xcodeproj --scheme YeraltiVeTicaret
+      - name: Sertifikayı keychain'e ekle
+        script: keychain add-certificates
+      - name: İmzalama ayarlarını uygula
+        script: xcode-project use-profiles --project "$CM_BUILD_DIR/$XCODE_PROJECT"
+      - name: Build numarasını hesapla
+        script: |
+          set -e
+          LATEST=""
+          if [ -n "$APP_ID" ]; then LATEST=$(app-store-connect get-latest-build-number "$APP_ID" || echo ""); fi
+          case "$LATEST" in ''|*[!0-9]*) LATEST=0 ;; esac
+          BUILD_NO=$((LATEST + 1))
+          if [ "$BUILD_NUMBER" -gt "$BUILD_NO" ]; then BUILD_NO=$BUILD_NUMBER; fi
+          echo "Kullanılacak build numarası: $BUILD_NO"
+          echo "BUILD_NO=$BUILD_NO" >> $CM_ENV
+      - name: .ipa oluştur
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME" \
+            --archive-xcargs="CODE_SIGN_STYLE=Manual CURRENT_PROJECT_VERSION=$BUILD_NO MARKETING_VERSION=$APP_VERSION"
+      - name: IPA doğrulaması (sürüm, ikon, oyun dosyaları)
+        script: |
+          set -e
+          rm -rf /tmp/ipacheck
+          unzip -o -q build/ios/ipa/*.ipa -d /tmp/ipacheck
+          APP_DIR=$(ls -d /tmp/ipacheck/Payload/*.app)
+          plutil -p "$APP_DIR/Info.plist" | grep -E "CFBundleVersion|CFBundleShortVersionString"
+          ls "$APP_DIR" | grep -q "AppIcon60x60@2x.png" || { echo "HATA: ikon eksik"; exit 1; }
+          test -f "$APP_DIR/Web/index.html" || { echo "HATA: oyun dosyaları pakette yok"; exit 1; }
+          echo "İkon ve oyun dosyaları tamam."
     artifacts:
       - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Harici test: TestFlight'ta "Arkadaşlar" adlı grubu açıp test bilgilerini doldurduktan sonra true yap
+        submit_to_testflight: false
+      email:
+        recipients:
+          - umut.gurrkann@icloud.com
+        notify:
+          success: true
+          failure: true
