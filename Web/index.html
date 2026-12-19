@@ -2693,7 +2693,8 @@ async function ekBas(x){const[f,a,c]=x.split(':');
  }finally{EK.is=0}}
 
 /* ---- arka plan: bildirim sayısı, bonuslar, profil ---- */
-async function ekTur(){if(!CEVRIM||!S||!CEV.hes||document.hidden)return;EK.tur++;const j=await ekRpc('yt_olay',{p_is:'sayi'});if(j.n!=null){const y=j.n>EK.olN;EK.olN=j.n;if(y&&j.n){sfx('bip');if(!G&&!sheet)toast({ok:true,m:`${j.n} yeni bildirim`,sub:'Panelim, Son olaylar'});if(tab==='home'&&!sheet&&!G)draw()}}
+async function hedAl(){const j=await ekRpc('yt_hediye');if(!j||j.hata||!(j.elmas||j.nakit))return;S.gems=(S.gems||0)+j.elmas;S.cash+=j.nakit;if(j.nakit)yaz(S,'odul',j.nakit);log(S,`Hediye geldi: ${[j.elmas?`${j.elmas.toLocaleString('tr')} elmas`:'',j.nakit?tl(j.nakit):''].filter(Boolean).join(' ve ')}.`,'+');save();sfx('kazan');open(`<h2>Hediye geldi</h2>${j.elmas?`<p class="el buyuk">${I.gem}${j.elmas.toLocaleString('tr')}</p>`:''}${j.nakit?`<p class="pos buyuk">${tl(j.nakit)}</p>`:''}${j.not?`<p class="m">${esc(j.not)}</p>`:''}<button class="go" data-x>Harika</button>`,'ek');if(!G)draw()}
+async function ekTur(){if(!CEVRIM||!S||!CEV.hes||document.hidden)return;EK.tur++;await hedAl();const j=await ekRpc('yt_olay',{p_is:'sayi'});if(j.n!=null){const y=j.n>EK.olN;EK.olN=j.n;if(y&&j.n){sfx('bip');if(!G&&!sheet)toast({ok:true,m:`${j.n} yeni bildirim`,sub:'Panelim, Son olaylar'});if(tab==='home'&&!sheet&&!G)draw()}}
  if(EK.tur%5===1){EK.binaD=EK.bolD=0;await binaCek();await bolCek();ekRpc('yt_profil',{p_is:'yaz',p_a:vitrin()})}}
 if(CEVRIM){setTimeout(ekTur,6000);setInterval(ekTur,60000)}
 
