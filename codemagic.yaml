@@ -63,7 +63,7 @@ workflows:
           APP_DIR=$(ls -d /tmp/ipacheck/Payload/*.app)
           plutil -p "$APP_DIR/Info.plist" | grep -E "CFBundleVersion|CFBundleShortVersionString"
           ls "$APP_DIR" | grep -q "AppIcon60x60@2x.png" || { echo "HATA: ikon eksik"; exit 1; }
-          test -f "$APP_DIR/Web/index.html" || { echo "HATA: oyun dosyaları pakette yok"; exit 1; }
+          for f in index.html en.html de.html; do test -f "$APP_DIR/Web/$f" || { echo "HATA: $f pakette yok"; exit 1; }; done
           echo "İkon ve oyun dosyaları tamam."
     artifacts:
       - build/ios/ipa/*.ipa

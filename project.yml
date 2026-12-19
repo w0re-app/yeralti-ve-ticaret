@@ -35,6 +35,11 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations:
+          - tr
+          - en
+          - de
+        CFBundleAllowMixedLocalizations: true
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         UIRequiresFullScreen: true
